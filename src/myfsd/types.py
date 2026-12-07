@@ -40,6 +40,7 @@ class LaneResult:
     lateral_offset_norm: float = 0.0  # [-1, 1], 负值表示车辆偏左（需向右修）
     confidence: float = 0.0
     drivable_mask: Optional[np.ndarray] = None  # H x W float32 in [0, 1] 或 uint8
+    lane_mask: Optional[np.ndarray] = None  # H x W float32 in [0, 1]（神经车道线分割掩膜）
 
 
 @dataclass

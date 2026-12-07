@@ -9,6 +9,7 @@ from typing import List, Optional
 
 from myfsd.camera import list_available_cameras
 from myfsd.config import MyFSDConfig, load_config
+from myfsd.models import download_model, list_open_models
 from myfsd.runner import run_fsd
 from myfsd.training import record_dataset, train_fsdnet
 
@@ -38,6 +39,12 @@ def _apply_common_overrides(cfg: MyFSDConfig, args: argparse.Namespace) -> None:
         cfg.perception.device = args.device
     if getattr(args, "checkpoint", None):
         cfg.perception.fsdnet_checkpoint = args.checkpoint
+    if getattr(args, "twinlitenet", None):
+        cfg.perception.twinlitenet_checkpoint = args.twinlitenet
+    if getattr(args, "yolopv2", None):
+        cfg.perception.yolopv2_checkpoint = args.yolopv2
+    if getattr(args, "detector_weights", None):
+        cfg.perception.detector_weights = args.detector_weights
     if getattr(args, "no_detector", False):
         cfg.perception.detector_enabled = False
     if getattr(args, "no_pretrained", False):
@@ -75,6 +82,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_run.add_argument("--rotate", type=int, choices=[0, 90, 180, 270], help="顺时针画面旋转角度")
     p_run.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], help="PyTorch 推理设备")
     p_run.add_argument("--checkpoint", help="已训练好的 PyTorch FSDNet 模型权重路径（.pt）")
+    p_run.add_argument("--twinlitenet", help="开源 TwinLiteNet 权重路径（可行驶区域+车道线分割 .pt）")
+    p_run.add_argument("--yolopv2", help="开源 YOLOPv2 TorchScript 权重路径（三合一全景感知 .pt）")
+    p_run.add_argument("--detector-weights", help="本地 SSDLite320 目标检测权重路径（.pt/.pth）")
     p_run.add_argument("--no-detector", action="store_true", help="关闭目标检测器，仅运行车道线/策略网络")
     p_run.add_argument("--no-pretrained", action="store_true", help="不下载检测器预训练权重（离线测试用）")
     p_run.add_argument("--detect-every", type=int, help="每隔 N 帧执行一次目标检测（CPU 提速）")
@@ -110,6 +120,18 @@ def build_parser() -> argparse.ArgumentParser:
     p_train.add_argument("--batch-size", type=int, default=16, help="批大小（默认 16）")
     p_train.add_argument("--lr", type=float, default=1e-3, help="学习率（默认 1e-3）")
     p_train.add_argument("--device", choices=["auto", "cpu", "cuda", "mps"], default="auto", help="训练设备")
+
+    # 6. download
+    p_dl = sub.add_parser("download", help="一键下载开源 PyTorch 自动驾驶预训练模型（.pt）")
+    p_dl.add_argument(
+        "model",
+        nargs="?",
+        default=None,
+        help="要下载的模型名（twinlitenet | yolopv2 | ssdlite | all）",
+    )
+    p_dl.add_argument("--list", action="store_true", help="列出所有可下载的开源预训练模型")
+    p_dl.add_argument("-o", "--output-dir", default="checkpoints", help="模型保存目录（默认 checkpoints）")
+    p_dl.add_argument("--force", action="store_true", help="强制重新下载覆盖已有文件")
 
     return parser
 
@@ -168,6 +190,25 @@ def main(argv: Optional[List[str]] = None) -> int:
             lr=args.lr,
             device=args.device,
         )
+        return 0
+
+    if args.command == "download":
+        specs = list_open_models()
+        if args.list or not args.model:
+            print("支持一键下载的开源 PyTorch 自动驾驶模型：")
+            for sp in specs:
+                print(
+                    f"  - {sp.key:12s} | {sp.name} | {sp.size_mb:5.1f} MB | {sp.license}\n"
+                    f"      任务: {sp.task}（数据集: {sp.dataset}）\n"
+                    f"      说明: {sp.description}"
+                )
+            print("\n用法示例: myfsd download twinlitenet")
+            return 0
+
+        targets = [sp.key for sp in specs] if args.model.lower() == "all" else [args.model]
+        for key in targets:
+            saved = download_model(key, output_dir=args.output_dir, force=args.force)
+            print(f"已就绪: {saved}")
         return 0
 
     return 0

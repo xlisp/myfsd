@@ -44,7 +44,18 @@
 
   其中 $H_{\text{real}}$ 为目标类别的经验高度，$f_{\text{px}} \approx 0.95 \times H_{\text{frame}}$。同时基于透视梯形判断目标是否位于自车行驶走廊内（`in_ego_path`）。
 
-### 2.2 端到端多任务网络：`FSDNet`
+### 2.2 开源 BDD100K 道路感知模型（一键下载 `.pt`）
+
+MyFSD 在 `src/myfsd/models/registry.py` 中内置了开源预训练权重注册表，可通过 `myfsd download` 直接获取并无缝接入感知管线：
+
+- **TwinLiteNet (`twinlitenet_bdd100k.pt`, 1.8 MB, MIT)**：
+  - 定义位置：`src/myfsd/perception/twinlitenet.py`
+  - 基于 ESPNet 轻量编码器与 PAM/CAM 双注意力机制，输入 `640×360` RGB，一次前向同时输出**可行驶区域分割掩膜**与**车道线分割掩膜**。系统自动基于前瞻高度带的可行驶区域质心计算 `lateral_offset_norm`，送入 PID 转向控制器。
+- **YOLOPv2 (`yolopv2.pt`, 149 MB, MIT)**：
+  - 定义位置：`src/myfsd/perception/yolopv2.py`
+  - 直接通过 `torch.jit.load` 加载官方独立 TorchScript `.pt` 文件，单次前向即可同时输出**交通车辆检测 + 可行驶区域 + 车道线**（加载 YOLOPv2 时管线会自动跳过 SSDLite 避免重复推理）。
+
+### 2.3 端到端多任务网络：`FSDNet`
 
 - 定义位置：`src/myfsd/perception/fsdnet.py`
 - 输入尺寸：默认截取图像下半部分 80% 道路视野，缩放至 `(160, 320)` RGB 并按 ImageNet 均值/方差标准化。

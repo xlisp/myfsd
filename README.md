@@ -8,10 +8,11 @@
 
 ## 核心特性
 
-- **PyTorch 驱动的双引擎感知**：
+- **PyTorch 驱动的多模型感知**：
   - **道路目标检测**：集成 `torchvision` 轻量级 `SSDLite320-MobileNetV3-Large`，实时识别行人、车辆、公交、卡车、两轮车、红绿灯与停车标志，并估算目标相对距离与自车通道侵入状态。
+  - **开源 BDD100K 预训练模型一键下载（`.pt`）**：内置 `myfsd download`，支持一键下载并直接运行 **TwinLiteNet**（1.8 MB，可行驶区域 + 车道线双任务分割，极适合 ARM CPU）与 **YOLOPv2**（149 MB，官方 TorchScript `.pt` 目标检测 + 可行驶区域 + 车道线三合一）。
   - **端到端多任务驾驶网络 `FSDNet`**：自定义轻量级 PyTorch CNN（共享视觉编码器 + 转向/油门/刹车策略头 + FPN 可行驶区域分割头），支持在本地采集数据后直接训练并加载推理。
-  - **车道线与自车偏移分析**：结合颜色过滤、边缘提取、霍夫直线拟合与时序平滑，实时输出车道走廊与横向偏移量。
+  - **车道线与自车偏移分析**：优先使用神经分割掩膜计算前瞻道路中心，未加载分割模型时自动回退至经典颜色/边缘/霍夫车道线检测。
 - **规划与安全控制闭环**：
   - 支持 **AEB 紧急制动**、**STOP 标志停车**、**ACC 自适应跟车**、**弯道自动降速** 与 **离散 PID 车道保持**，可融合 `FSDNet` 端到端转向策略。
 - **多后端本地摄像头支持**：
@@ -81,7 +82,25 @@ myfsd cameras
   - backend=libcamera  source=1  (/base/soc@0/cci@ac15000/i2c-bus@0/camera@1a)
 ```
 
-### 3. 启动本地摄像头实时 FSD
+### 3. 一键下载开源 PyTorch 自动驾驶模型（`.pt`）
+
+无需从零训练，可直接下载开源 BDD100K / COCO 预训练权重：
+
+```bash
+# 查看支持的开源预训练模型清单
+myfsd download --list
+
+# 推荐（ARM CPU / 边缘设备首选，仅 1.8 MB，MIT 协议）：可行驶区域 + 车道线双任务分割
+myfsd download twinlitenet
+
+# 可选：下载本地目标检测权重（13.4 MB，离线运行不联网）
+myfsd download ssdlite
+
+# 可选（推荐 GPU 或降帧 CPU，149 MB，MIT 协议）：YOLOPv2 官方 TorchScript .pt 三合一模型
+myfsd download yolopv2
+```
+
+### 4. 启动本地摄像头实时 FSD
 
 ```bash
 # 默认自动使用本地摄像头 + PyTorch 推理，并启动 Web 监控（http://<设备IP>:8080）
@@ -91,6 +110,12 @@ myfsd run -c configs/default.yaml
 常用参数示例：
 
 ```bash
+# 推荐组合：本地摄像头 + SSDLite 目标检测 + TwinLiteNet (BDD100K) 可行驶区域/车道线分割
+myfsd run --twinlitenet checkpoints/twinlitenet_bdd100k.pt --detector-weights checkpoints/ssdlite320_mobilenet_v3_large.pt
+
+# 使用官方三合一 YOLOPv2 TorchScript .pt 运行（检测 + 可行驶区域 + 车道线）
+myfsd run --yolopv2 checkpoints/yolopv2.pt
+
 # 指定使用第 1 个摄像头、旋转 90 度、在纯 CPU 上每 2 帧检测一次以提升帧率
 myfsd run --source 0 --rotate 90 --detect-every 2 --port 8080
 
@@ -104,7 +129,7 @@ myfsd run --display headless --max-frames 100 --save-video runs/fsd_out.mp4
 myfsd demo --display web --port 8080
 ```
 
-### 4. 本地摄像头采集数据并训练 PyTorch FSDNet
+### 5. 本地摄像头采集数据并训练 PyTorch FSDNet
 
 ```bash
 # 1) 使用本地摄像头录制 300 帧并生成初始标注 labels.csv

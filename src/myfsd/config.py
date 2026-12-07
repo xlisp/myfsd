@@ -25,9 +25,12 @@ class PerceptionConfig:
     device: str = "auto"  # auto | cpu | cuda | mps
     detector_enabled: bool = True
     detector_pretrained: bool = True
+    detector_weights: str = ""  # 可选：本地 SSDLite .pt/.pth 权重路径
     score_threshold: float = 0.45
     road_classes_only: bool = True
     fsdnet_checkpoint: str = ""
+    twinlitenet_checkpoint: str = ""  # 可选：开源 TwinLiteNet BDD100K 权重路径（可行驶区域+车道线）
+    yolopv2_checkpoint: str = ""  # 可选：开源 YOLOPv2 TorchScript .pt 路径（三合一全景感知）
     detect_every_n_frames: int = 1
 
 

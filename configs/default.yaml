@@ -20,11 +20,17 @@ perception:
   # 目标检测模型（torchvision SSDLite320 MobileNetV3-Large）
   detector_enabled: true
   detector_pretrained: true
+  # 可选：指定本地 SSDLite 权重（通过 `myfsd download ssdlite` 获取）
+  detector_weights: ""
   score_threshold: 0.45
   # 仅保留道路相关目标（人、车、公交、卡车、两轮车、红绿灯、停车标志等）
   road_classes_only: true
   # 端到端 PyTorch FSDNet 模型权重路径（留空则仅使用几何车道线融合，不加载未训练策略权重）
   fsdnet_checkpoint: ""
+  # 可选：开源 BDD100K 双任务道路分割模型（运行 `myfsd download twinlitenet` 下载）
+  twinlitenet_checkpoint: ""
+  # 可选：开源 BDD100K 三合一 TorchScript 模型（运行 `myfsd download yolopv2` 下载）
+  yolopv2_checkpoint: ""
   # 推理跳帧间隔（1 表示每帧检测；在纯 CPU 上可设为 2 提升显示帧率）
   detect_every_n_frames: 1
 

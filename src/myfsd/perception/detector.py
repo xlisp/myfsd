@@ -71,34 +71,41 @@ class TorchObjectDetector:
         pretrained: bool = True,
         score_threshold: float = 0.45,
         road_classes_only: bool = True,
+        weights_path: str = "",
     ) -> None:
         self.device = select_torch_device(device)
         self.score_threshold = float(score_threshold)
         self.road_classes_only = bool(road_classes_only)
         self._categories: List[str] = []
 
-        weights = SSDLite320_MobileNet_V3_Large_Weights.DEFAULT if pretrained else None
-        if weights is not None:
-            self._categories = list(weights.meta.get("categories", []))
-
-        try:
-            self.model = ssdlite320_mobilenet_v3_large(weights=weights)
-        except Exception as exc:
-            if pretrained:
-                logger.warning(
-                    "下载/加载预训练权重失败（%s），将回退为随机初始化结构（请检查网络或手动放入缓存）。",
-                    exc,
-                )
-                self.model = ssdlite320_mobilenet_v3_large(weights=None)
-            else:
-                raise
+        if weights_path:
+            self.model = ssdlite320_mobilenet_v3_large(weights=None, weights_backbone=None)
+            state = torch.load(weights_path, map_location=self.device, weights_only=True)
+            self.model.load_state_dict(state)
+            self._categories = list(SSDLite320_MobileNet_V3_Large_Weights.DEFAULT.meta.get("categories", []))
+        else:
+            weights = SSDLite320_MobileNet_V3_Large_Weights.DEFAULT if pretrained else None
+            if weights is not None:
+                self._categories = list(weights.meta.get("categories", []))
+            try:
+                self.model = ssdlite320_mobilenet_v3_large(weights=weights)
+            except Exception as exc:
+                if pretrained:
+                    logger.warning(
+                        "下载/加载预训练权重失败（%s），将回退为随机初始化结构（请检查网络或手动放入缓存）。",
+                        exc,
+                    )
+                    self.model = ssdlite320_mobilenet_v3_large(weights=None)
+                else:
+                    raise
 
         self.model.to(self.device)
         self.model.eval()
         logger.info(
-            "PyTorch 目标检测器已就绪: SSDLite320-MobileNetV3 (device=%s, pretrained=%s)",
+            "PyTorch 目标检测器已就绪: SSDLite320-MobileNetV3 (device=%s, pretrained=%s, local=%s)",
             self.device,
             pretrained,
+            bool(weights_path),
         )
 
     def _class_name(self, class_id: int) -> str:

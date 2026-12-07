@@ -32,13 +32,25 @@ def render_hud(
     canvas = image_bgr.copy()
     h, w = canvas.shape[:2]
 
-    # 1. 可行驶区域掩膜（如果 FSDNet 输出了分割结果）
+    # 1. 可行驶区域与神经车道线掩膜（TwinLiteNet / YOLOPv2 / FSDNet）
     if perception.lane.drivable_mask is not None:
-        mask = cv2.resize(perception.lane.drivable_mask, (w, int(h * 0.8)))
+        raw_da = perception.lane.drivable_mask
         overlay = canvas.copy()
-        roi = overlay[int(h * 0.2) :, :]
-        roi[mask > 0.5] = (40, 190, 80)
-        cv2.addWeighted(overlay, 0.28, canvas, 0.72, 0.0, canvas)
+        if raw_da.shape[:2] == (h, w):
+            overlay[raw_da > 0.5] = (40, 200, 75)
+        else:
+            mask = cv2.resize(raw_da, (w, int(h * 0.8)))
+            roi = overlay[int(h * 0.2) :, :]
+            roi[mask > 0.5] = (40, 200, 75)
+        cv2.addWeighted(overlay, 0.30, canvas, 0.70, 0.0, canvas)
+
+    if perception.lane.lane_mask is not None:
+        ll = perception.lane.lane_mask
+        if ll.shape[:2] != (h, w):
+            ll = cv2.resize(ll, (w, h), interpolation=cv2.INTER_NEAREST)
+        overlay = canvas.copy()
+        overlay[ll > 0.5] = (40, 90, 255)
+        cv2.addWeighted(overlay, 0.55, canvas, 0.45, 0.0, canvas)
 
     # 2. 车道走廊与左右车道线
     lane = perception.lane

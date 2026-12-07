@@ -11,8 +11,10 @@ import torch
 
 from myfsd.camera import SyntheticRoadCamera
 from myfsd.config import CameraConfig, MyFSDConfig, load_config
+from myfsd.models import MODEL_REGISTRY, list_open_models
 from myfsd.perception.fsdnet import FSDMultiTaskLoss, FSDNet, FSDNetInference, preprocess_for_fsdnet
 from myfsd.perception.lane import LaneDetector
+from myfsd.perception.twinlitenet import TwinLiteNet, estimate_offset_from_drivable_mask
 from myfsd.planning import DrivingPlanner
 from myfsd.runner import run_fsd
 from myfsd.training import DrivingDataset, record_dataset, train_fsdnet
@@ -46,6 +48,26 @@ class TestMyFSD(unittest.TestCase):
         loss, metrics = loss_fn(out, target_policy, target_mask)
         self.assertGreater(float(loss.item()), 0.0)
         self.assertIn("total_loss", metrics)
+
+    def test_open_model_registry_and_twinlitenet_forward(self) -> None:
+        specs = list_open_models()
+        keys = {s.key for s in specs}
+        self.assertTrue({"twinlitenet", "yolopv2", "ssdlite"}.issubset(keys))
+        self.assertIn("twinlitenet", MODEL_REGISTRY)
+
+        model = TwinLiteNet()
+        x = torch.randn(1, 3, 360, 640)
+        da, ll = model(x)
+        self.assertEqual(tuple(da.shape), (1, 2, 360, 640))
+        self.assertEqual(tuple(ll.shape), (1, 2, 360, 640))
+
+        # 构造偏右的可行驶区域掩膜，验证偏移方向为正（向右修偏）
+        mask = np.zeros((480, 640), dtype=np.float32)
+        mask[280:430, 320:560] = 1.0
+        center_x, offset, conf = estimate_offset_from_drivable_mask(mask)
+        self.assertGreater(center_x, 320.0)
+        self.assertGreater(offset, 0.0)
+        self.assertGreater(conf, 0.3)
 
     def test_synthetic_camera_and_lane_detector(self) -> None:
         cam = SyntheticRoadCamera(CameraConfig(backend="synthetic", width=640, height=480, fps=30))
