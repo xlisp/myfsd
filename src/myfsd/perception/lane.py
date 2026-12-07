@@ -86,7 +86,7 @@ class LaneDetector:
         right_candidates: List[Tuple[float, float, float]] = []
 
         if raw_lines is not None:
-            for line in raw_lines[:, 0]:
+            for line in raw_lines.reshape(-1, 4):
                 x1, y1, x2, y2 = map(float, line)
                 dx = x2 - x1
                 dy = y2 - y1
