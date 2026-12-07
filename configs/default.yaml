@@ -1,0 +1,57 @@
+# MyFSD 默认配置文件
+
+camera:
+  # backend: auto | libcamera | opencv | synthetic
+  # auto 会优先尝试 libcamera（适配 Qualcomm/Raspberry Pi 等嵌入式 Linux），再回退至 OpenCV V4L2
+  backend: auto
+  # 设备索引（libcamera 摄像头序号或 /dev/videoX 编号），也可填视频文件路径（当 backend=opencv 时）
+  source: 0
+  width: 640
+  height: 480
+  fps: 30
+  # 画面旋转角度：0 / 90 / 180 / 270（手机/模组竖装摄像头可按需调整）
+  rotate: 0
+  # 自动曝光预热帧数（仅 libcamera 使用）
+  warmup_frames: 8
+
+perception:
+  # 设备：auto | cpu | cuda | mps
+  device: auto
+  # 目标检测模型（torchvision SSDLite320 MobileNetV3-Large）
+  detector_enabled: true
+  detector_pretrained: true
+  score_threshold: 0.45
+  # 仅保留道路相关目标（人、车、公交、卡车、两轮车、红绿灯、停车标志等）
+  road_classes_only: true
+  # 端到端 PyTorch FSDNet 模型权重路径（留空则仅使用几何车道线融合，不加载未训练策略权重）
+  fsdnet_checkpoint: ""
+  # 推理跳帧间隔（1 表示每帧检测；在纯 CPU 上可设为 2 提升显示帧率）
+  detect_every_n_frames: 1
+
+planner:
+  # 巡航目标速度（km/h）
+  cruise_speed_kmh: 40.0
+  # 安全跟车距离（米）
+  safe_distance_m: 12.0
+  # 紧急制动距离（米）
+  emergency_distance_m: 5.0
+  # 转向平滑系数（EMA）
+  steering_smoothing: 0.35
+
+control:
+  kp: 0.85
+  ki: 0.02
+  kd: 0.15
+  max_steer_deg: 35.0
+
+runtime:
+  # 输出模式：web | headless | window
+  # web 启动本地 MJPEG 实时预览页面（适合无头/嵌入式/SSH 环境）
+  display: web
+  web_host: "0.0.0.0"
+  web_port: 8080
+  # 可选：将叠加 HUD 后的画面保存为视频文件
+  save_video: ""
+  # 最大运行帧数（0 表示持续运行直到 Ctrl+C）
+  max_frames: 0
+  log_interval_frames: 30
